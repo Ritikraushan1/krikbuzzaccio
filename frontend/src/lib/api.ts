@@ -37,6 +37,14 @@ export const tokenStore = {
   },
 }
 
+const isDevPreviewOn = () => {
+  try {
+    return !!localStorage.getItem('krikbuzz.devPreview')
+  } catch {
+    return false
+  }
+}
+
 let onUnauthorized: (() => void) | null = null
 /** Called when an authenticated request comes back 401 (token expired, revoked or account disabled). */
 export function setUnauthorizedHandler(fn: (() => void) | null) {
@@ -52,6 +60,11 @@ interface RequestOptions {
 }
 
 export async function api<T>(path: string, { method = 'GET', body, auth = true, signal }: RequestOptions = {}): Promise<T> {
+  // DEV-only UI preview: answer admin reads from sample data while the backend is stopped.
+  if (import.meta.env.DEV && path.startsWith('/api/admin/') && isDevPreviewOn()) {
+    const { previewApi } = await import('../auth/devPreviewApi')
+    return (await previewApi(path, method)) as T
+  }
   const headers: Record<string, string> = {}
   if (body !== undefined) headers['content-type'] = 'application/json'
   const token = auth ? tokenStore.get() : null

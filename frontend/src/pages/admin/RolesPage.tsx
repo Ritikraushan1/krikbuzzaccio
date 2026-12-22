@@ -8,14 +8,17 @@ import {
   Card,
   EmptyState,
   ErrorState,
+  FieldMark,
   LoadingState,
-  PageHeader,
+  RequiredNote,
   TextAreaField,
   TextField,
 } from '../../components/ui'
 import { api, errorMessage, fieldErrorsFrom } from '../../lib/api'
 import { roleTone } from '../../lib/format'
 import type { Permission, Role } from '../../lib/types'
+import { ConsoleHeader } from './ui'
+import { cx } from '../../lib/cx'
 import { useDocumentTitle } from '../../lib/useDocumentTitle'
 import { ConfirmButton } from './ConfirmButton'
 import { useAdminMutation, usePermissionLabel, usePermissions, useRoles } from './queries'
@@ -30,10 +33,11 @@ export function RolesPage() {
 
   return (
     <>
-      <PageHeader
+      <ConsoleHeader
+        eyebrow="Access"
         title="Roles"
         description="Each role is a set of things a user can do."
-        action={
+        actions={
           canManage &&
           !creating && (
             <Button size="sm" onClick={() => setCreating(true)}>
@@ -82,7 +86,7 @@ function RoleCard({ role, permissions, canManage }: { role: Role; permissions: P
   const isSuper = role.code === 'super_admin'
 
   return (
-    <Card className="h-full">
+    <Card className="h-full rounded-2xl shadow-sm">
       <h2 className="flex items-center gap-2 text-base font-semibold">
         <Badge tone={roleTone(role.code)}>{role.name}</Badge>
         <Link to={`/admin/users?role=${role.code}`} className="ml-auto text-sm font-normal text-primary hover:underline">
@@ -90,6 +94,30 @@ function RoleCard({ role, permissions, canManage }: { role: Role; permissions: P
         </Link>
       </h2>
       {role.description && <p className="mt-2 text-sm text-muted">{role.description}</p>}
+      {/* How much of the permission set this role covers, grouped by area. */}
+      <div className="mt-3">
+        <div className="mb-1 flex justify-between text-xs text-muted">
+          <span>Access</span>
+          <span className="tabular">
+            {isSuper ? permissions.length : role.permissions.length} of {permissions.length}
+          </span>
+        </div>
+        <div className="flex gap-0.5" role="img" aria-label={`${isSuper ? permissions.length : role.permissions.length} of ${permissions.length} permissions`}>
+          {permissions.map((p) => (
+            <span key={p.code} title={p.code} className={cx('h-2 flex-1 rounded-sm', isSuper || role.permissions.includes(p.code) ? 'bg-primary' : 'bg-surface-2')} />
+          ))}
+        </div>
+        <ul className="mt-2 flex flex-wrap gap-1">
+          {[...new Set(permissions.map((p) => p.resource))].map((res) => {
+            const has = permissions.filter((p) => p.resource === res && (isSuper || role.permissions.includes(p.code))).length
+            return (
+              <li key={res} className={cx('rounded-full px-2 py-0.5 text-[11px] font-medium', has ? 'bg-primary-soft text-primary' : 'bg-surface-2 text-muted line-through')}>
+                {res}
+              </li>
+            )
+          })}
+        </ul>
+      </div>
 
       {editing ? (
         <EditPermissionsForm role={role} permissions={permissions} onDone={() => setEditing(false)} />
@@ -247,10 +275,14 @@ function CreateRoleForm({ permissions, onDone }: { permissions: Permission[]; on
     <Card>
       <h2 className="mb-3 text-base font-semibold">New role</h2>
       <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3">
+        <RequiredNote />
         {create.isError && <Alert>{errorMessage(create.error)}</Alert>}
-        <TextField label="Name" value={name} onChange={(e) => setName(e.target.value)} error={nameError} maxLength={60} />
+        <TextField label="Name" required value={name} onChange={(e) => setName(e.target.value)} error={nameError} maxLength={60} />
         <TextAreaField label="What is it for?" optional value={description} onChange={(e) => setDescription(e.target.value)} maxLength={300} />
-        <p className="text-sm font-medium">Can do</p>
+        <p className="text-sm font-medium">
+          Can do
+          <FieldMark optional />
+        </p>
         <PermissionPicker permissions={permissions} selected={selected} onChange={setSelected} />
         <div className="flex gap-2">
           <Button type="submit" loading={create.isPending}>

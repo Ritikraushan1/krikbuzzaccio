@@ -1,7 +1,10 @@
 import { Link, useSearchParams } from 'react-router'
-import { Badge, Button, EmptyState, ErrorState, LoadingState, PageHeader, SelectField } from '../../components/ui'
+import { Badge, Button, EmptyState, ErrorState, LoadingState, SelectField } from '../../components/ui'
 import { formatDateTime } from '../../lib/format'
 import type { AuditLogEntry } from '../../lib/types'
+import { cx } from '../../lib/cx'
+import { Icon, type IconName } from '../../components/Icon'
+import { ConsoleHeader } from './ui'
 import { useDocumentTitle } from '../../lib/useDocumentTitle'
 import { useAuditLogs } from './queries'
 
@@ -24,7 +27,20 @@ const ACTIONS: { value: string; label: string }[] = [
 ]
 const actionLabel = (a: string) => ACTIONS.find((x) => x.value === a)?.label ?? a
 
-function actionTone(action: string) {
+function actionIcon(action: string): IconName {
+  if (action === 'auth.signup') return 'signup'
+  if (action.startsWith('auth.login.failed')) return 'alert'
+  if (action.startsWith('auth.login')) return 'login'
+  if (action.startsWith('auth.logout')) return 'logout'
+  if (action.endsWith('.deny')) return 'denied'
+  if (action === 'user.status.change') return 'ban'
+  if (action.startsWith('role.')) return 'roles'
+  return 'usercog'
+}
+
+const iconTone = { danger: 'bg-danger-soft text-danger', neutral: 'bg-surface-2 text-muted', info: 'bg-info-soft text-info', warning: 'bg-warning-soft text-warning' }
+
+function actionTone(action: string): keyof typeof iconTone {
   if (action.endsWith('.failed') || action.endsWith('.deny') || action.endsWith('.delete') || action.endsWith('.revoke')) return 'danger'
   if (action.startsWith('auth.')) return 'neutral'
   if (action.startsWith('role.')) return 'info'
@@ -54,7 +70,8 @@ export function AuditLogPage() {
 
   return (
     <>
-      <PageHeader title="Activity" description="Every sign-in and access change, newest first. Entries can’t be edited." />
+      <ConsoleHeader
+        eyebrow="Access" title="Activity" description="Every sign-in and access change, newest first. Entries can’t be edited." />
 
       <div className="mb-4 grid grid-cols-2 gap-3">
         <SelectField label="What" value={filters.action} onChange={(e) => setFilter('action', e.target.value)}>
@@ -88,7 +105,7 @@ export function AuditLogPage() {
         <EmptyState title="No entries">Nothing matches these filters yet.</EmptyState>
       ) : (
         <>
-          <ol className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
+          <ol className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
             {items.map((entry) => (
               <AuditRow key={entry.id} entry={entry} />
             ))}
@@ -113,7 +130,11 @@ function AuditRow({ entry }: { entry: AuditLogEntry }) {
   const client = [entry.ip && `IP ${entry.ip}`, entry.userAgent].filter(Boolean).join(' · ')
   const hasDetail = entry.before != null || entry.after != null || Object.keys(entry.metadata ?? {}).length > 0 || !!client
   return (
-    <li className="px-4 py-3">
+    <li className="flex gap-3 px-4 py-3">
+      <span aria-hidden="true" className={cx('grid size-9 shrink-0 place-items-center rounded-full', iconTone[actionTone(entry.action)])}>
+        <Icon name={actionIcon(entry.action)} className="size-4" />
+      </span>
+      <div className="min-w-0 flex-1">
       <div className="flex flex-wrap items-center gap-2">
         <Badge tone={actionTone(entry.action)}>{actionLabel(entry.action)}</Badge>
         <time dateTime={entry.createdAt} className="text-xs text-muted">
@@ -148,6 +169,7 @@ function AuditRow({ entry }: { entry: AuditLogEntry }) {
           </div>
         </details>
       )}
+      </div>
     </li>
   )
 }

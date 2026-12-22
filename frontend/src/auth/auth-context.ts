@@ -10,11 +10,15 @@ export interface AuthContextValue {
   /** Set when status is 'error' (e.g. the server is unreachable while restoring a session). */
   error: ApiError | Error | null
   retry: () => void
-  login: (email: string, password: string) => Promise<User>
+  /** With `accept`, a user it rejects gets a RoleMismatchError and no session is started. */
+  login: (email: string, password: string, accept?: (user: User) => boolean) => Promise<User>
   signup: (input: { name: string; email: string; password: string }) => Promise<User>
   logout: () => void
   logoutAll: () => Promise<void>
   can: (permission: string) => boolean
+  /** DEV only: browse signed-in screens as a super admin without the backend. */
+  startPreview?: () => void
+  isPreview?: boolean
 }
 
 export const AuthContext = createContext<AuthContextValue | null>(null)

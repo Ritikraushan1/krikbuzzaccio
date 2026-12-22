@@ -63,15 +63,43 @@ interface FieldShellProps {
   hint?: string
   error?: string
   optional?: boolean
+  required?: boolean
   children: ReactNode
 }
 
-function FieldShell({ id, label, hint, error, optional, children }: FieldShellProps) {
+/** Visible marks for labels: a red * on required fields, "(optional)" on optional ones. */
+export function FieldMark({ required, optional }: { required?: boolean; optional?: boolean }) {
+  // The * is visual only; screen readers get "required" from the control itself.
+  if (required) return <span aria-hidden="true" className="ml-0.5 font-semibold text-danger">*</span>
+  if (optional) return <span className="font-normal text-muted"> (optional)</span>
+  return null
+}
+
+/** Legend for a group of radios/checkboxes. Pass `required` and put aria-required on the group if needed. */
+export function FieldLegend({ children, required, optional, className }: { children: ReactNode; required?: boolean; optional?: boolean; className?: string }) {
+  return (
+    <legend className={cx('mb-1.5 text-sm font-medium', className)}>
+      {children}
+      <FieldMark required={required} optional={optional} />
+    </legend>
+  )
+}
+
+/** One line at the top of a form explaining the * mark. */
+export function RequiredNote() {
+  return (
+    <p className="text-xs text-muted">
+      Fields marked <span className="font-semibold text-danger">*</span> are required.
+    </p>
+  )
+}
+
+function FieldShell({ id, label, hint, error, optional, required, children }: FieldShellProps) {
   return (
     <div className="flex flex-col gap-1.5">
       <label htmlFor={id} className="text-sm font-medium">
         {label}
-        {optional && <span className="font-normal text-muted"> (optional)</span>}
+        <FieldMark required={required} optional={optional} />
       </label>
       {children}
       {hint && !error && (
@@ -112,7 +140,7 @@ export const TextField = forwardRef<HTMLInputElement, TextFieldProps>(function T
   const autoId = useId()
   const id = idProp ?? autoId
   return (
-    <FieldShell id={id} label={label} hint={hint} error={error} optional={optional}>
+    <FieldShell id={id} label={label} hint={hint} error={error} optional={optional} required={rest.required}>
       <input
         ref={ref}
         id={id}
@@ -133,7 +161,7 @@ export const PasswordField = forwardRef<HTMLInputElement, Omit<TextFieldProps, '
   const id = idProp ?? autoId
   const [visible, setVisible] = useState(false)
   return (
-    <FieldShell id={id} label={label} hint={hint} error={error}>
+    <FieldShell id={id} label={label} hint={hint} error={error} required={rest.required}>
       <div className="relative">
         <input
           ref={ref}
@@ -170,7 +198,7 @@ export function SelectField({ label, hint, error, optional, id: idProp, classNam
   const autoId = useId()
   const id = idProp ?? autoId
   return (
-    <FieldShell id={id} label={label} hint={hint} error={error} optional={optional}>
+    <FieldShell id={id} label={label} hint={hint} error={error} optional={optional} required={rest.required}>
       <select
         id={id}
         aria-invalid={error ? true : undefined}
@@ -195,7 +223,7 @@ export function TextAreaField({ label, hint, error, optional, id: idProp, classN
   const autoId = useId()
   const id = idProp ?? autoId
   return (
-    <FieldShell id={id} label={label} hint={hint} error={error} optional={optional}>
+    <FieldShell id={id} label={label} hint={hint} error={error} optional={optional} required={rest.required}>
       <textarea
         id={id}
         aria-invalid={error ? true : undefined}

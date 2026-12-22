@@ -1,7 +1,8 @@
 import { type FormEvent, useRef, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { useAuth } from '../auth/auth-context'
-import { Alert, Button, PasswordField, TextField } from '../components/ui'
+import { Icon } from '../components/Icon'
+import { Alert, Button, PasswordField, RequiredNote, TextField } from '../components/ui'
 import { ApiError, errorMessage, fieldErrorsFrom } from '../lib/api'
 import { useDocumentTitle } from '../lib/useDocumentTitle'
 import { focusFirstInvalid } from '../lib/forms'
@@ -69,6 +70,7 @@ export function SignupPage() {
     <AuthLayout
       title="Join the match"
       subtitle="Free account. Predict every over and climb the leaderboard."
+      pass="New fan"
       footer={
         <>
           Already have an account?{' '}
@@ -79,6 +81,16 @@ export function SignupPage() {
       }
     >
       <form ref={formRef} onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
+        <div className="flex items-center gap-3 rounded-xl border-2 border-primary bg-primary-soft p-3">
+          <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary text-primary-fg">
+            <Icon name="fan" />
+          </span>
+          <div className="text-sm">
+            <p className="font-semibold text-primary">You'll join as a Fan</p>
+            <p className="text-muted">Commentator, match manager and admin access is given by an admin later.</p>
+          </div>
+        </div>
+        <RequiredNote />
         {formError && <Alert>{formError}</Alert>}
         {emailTaken && (
           <Alert tone="info">

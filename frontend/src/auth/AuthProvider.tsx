@@ -2,11 +2,14 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { type ReactNode, useCallback, useEffect, useMemo, useState } from 'react'
 import { ApiError, TOKEN_KEY, api, setUnauthorizedHandler, tokenStore } from '../lib/api'
 import type { Session, User } from '../lib/types'
+import { readDevPreview, setDevPreview } from './devPreview'
+import { RoleMismatchError } from './roles'
 import { AuthContext, type AuthContextValue, type AuthStatus } from './auth-context'
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
   const [token, setToken] = useState(() => tokenStore.get())
+  const [preview, setPreview] = useState(readDevPreview)
 
   const endSession = useCallback(() => {
     tokenStore.set(null)
@@ -51,6 +54,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   )
 
   const value = useMemo<AuthContextValue>(() => {
+    if (preview) {
+      const perms = new Set(preview.permissions)
+      const exit = () => {
+        setDevPreview(false)
+        setPreview(null)
+        queryClient.clear() // drop sample /api/admin data so a real session never sees it
+      }
+      return {
+        status: 'authenticated',
+        user: preview,
+        error: null,
+        retry: () => {},
+        login: () => Promise.reject(new Error('Exit the UI preview to log in.')),
+        signup: () => Promise.reject(new Error('Exit the UI preview to sign up.')),
+        logout: exit,
+        logoutAll: async () => exit(),
+        can: (p) => perms.has(p),
+        isPreview: true,
+      }
+    }
+
     let status: AuthStatus
     if (!token) status = 'anonymous'
     else if (me.data) status = 'authenticated'
@@ -65,8 +89,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       user,
       error: status === 'error' ? me.error : null,
       retry: () => void me.refetch(),
-      login: async (email, password) =>
-        startSession(await api<Session>('/api/auth/login', { method: 'POST', body: { email, password }, auth: false })),
+      login: async (email, password, accept) => {
+        const session = await api<Session>('/api/auth/login', { method: 'POST', body: { email, password }, auth: false })
+        if (accept && !accept(session.user)) throw new RoleMismatchError(session.user)
+        return startSession(session)
+      },
       signup: async (input) =>
         startSession(await api<Session>('/api/auth/signup', { method: 'POST', body: input, auth: false })),
       logout: endSession,
@@ -75,8 +102,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         endSession()
       },
       can: (permission) => permissions.has(permission),
+      startPreview: () => {
+        setDevPreview('super_admin')
+        setPreview(readDevPreview())
+      },
     }
-  }, [token, me, startSession, endSession])
+  }, [token, me, startSession, endSession, preview, queryClient])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>
 }

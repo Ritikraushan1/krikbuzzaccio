@@ -1,7 +1,7 @@
 import { type FormEvent, type ReactNode, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useAuth } from '../../auth/auth-context'
-import { Alert, Badge, Button, Card, CardTitle, ErrorState, LoadingState, SelectField, TextField } from '../../components/ui'
+import { Alert, Badge, Button, Card, CardTitle, ErrorState, FieldLegend, LoadingState, RequiredNote, SelectField, TextField } from '../../components/ui'
 import { api, errorMessage } from '../../lib/api'
 import { formatDateTime, humanize, localDateTimeInputValue, roleTone } from '../../lib/format'
 import type { Role, User, UserAccess } from '../../lib/types'
@@ -221,6 +221,7 @@ function RolesCard({
         <div className="mt-3">
           <AddPanel label="Add role" open={open} onOpen={() => { setSuccess(null); setOpen(true) }}>
             <form onSubmit={onSubmit} className="flex flex-col gap-3">
+              <RequiredNote />
               {assign.isError && <Alert>{errorMessage(assign.error)}</Alert>}
               <SelectField label="Role" value={role} onChange={(e) => setRole(e.target.value)} required>
                 <option value="">Choose a role…</option>
@@ -355,9 +356,10 @@ function ExceptionsCard({
         <div className="mt-3">
           <AddPanel label="Add exception" open={open} onOpen={() => { setSuccess(null); setOpen(true) }}>
             <form onSubmit={onSubmit} noValidate className="flex flex-col gap-3">
+              <RequiredNote />
               {save.isError && <Alert>{errorMessage(save.error)}</Alert>}
-              <fieldset>
-                <legend className="mb-1.5 text-sm font-medium">Do what?</legend>
+              <fieldset aria-required="true">
+                <FieldLegend required>Do what?</FieldLegend>
                 <div className="grid grid-cols-2 gap-2">
                   {(['deny', 'allow'] as const).map((value) => (
                     <label
@@ -389,6 +391,7 @@ function ExceptionsCard({
               </SelectField>
               <TextField
                 label="Reason"
+                required
                 value={reason}
                 onChange={(e) => setReason(e.target.value)}
                 maxLength={300}

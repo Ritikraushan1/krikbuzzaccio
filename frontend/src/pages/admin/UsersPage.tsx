@@ -1,7 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { Badge, Button, EmptyState, ErrorState, LoadingState, PageHeader, SelectField, TextField } from '../../components/ui'
-import { formatDateTime, humanize, roleTone } from '../../lib/format'
+import { Badge, Button, EmptyState, ErrorState, LoadingState, TextField } from '../../components/ui'
+import { cx } from '../../lib/cx'
+import { Icon } from '../../components/Icon'
+import { relativeTime } from './time'
+import { humanize, roleTone } from '../../lib/format'
+import { ConsoleHeader, PersonAvatar } from './ui'
+
+const compact = new Intl.NumberFormat('en-IN', { notation: 'compact', maximumFractionDigits: 1 })
 import { useDocumentTitle } from '../../lib/useDocumentTitle'
 import { useRoles, useUsers } from './queries'
 
@@ -16,6 +22,12 @@ export function UsersPage() {
   const page = Math.max(1, Number(params.get('page')) || 1)
 
   const [searchInput, setSearchInput] = useState(search)
+  // URL changed from outside the box (sidebar link, back button): show what the URL says.
+  const [urlSearch, setUrlSearch] = useState(search)
+  if (urlSearch !== search) {
+    setUrlSearch(search)
+    if (search !== searchInput.trim()) setSearchInput(search)
+  }
   useEffect(() => {
     const t = setTimeout(() => {
       if (searchInput.trim() === search) return
@@ -42,9 +54,10 @@ export function UsersPage() {
 
   return (
     <>
-      <PageHeader title="Users" description="Find a user to change their roles, permissions or status." />
+      <ConsoleHeader
+        eyebrow="Community" title="Users" description="Find a user to change their roles, permissions or status." />
 
-      <div className="mb-4 grid gap-3 sm:grid-cols-[1fr_14rem]">
+      <div className="mb-4 flex flex-col gap-3">
         <TextField
           label="Search"
           type="search"
@@ -52,25 +65,33 @@ export function UsersPage() {
           value={searchInput}
           onChange={(e) => setSearchInput(e.target.value)}
         />
-        <SelectField
-          label="Role"
-          value={role}
-          onChange={(e) =>
-            setParams((p) => {
-              if (e.target.value) p.set('role', e.target.value)
-              else p.delete('role')
-              p.delete('page')
-              return p
-            })
-          }
-        >
-          <option value="">All roles</option>
-          {roles.data?.map((r) => (
-            <option key={r.code} value={r.code}>
-              {r.name}
-            </option>
-          ))}
-        </SelectField>
+        <div role="group" aria-label="Filter by role" className="no-scrollbar -mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1">
+          {[{ code: '', name: 'Everyone', userCount: undefined as number | undefined }, ...(roles.data ?? [])].map((r) => {
+            const on = role === r.code
+            return (
+              <button
+                key={r.code || 'all'}
+                type="button"
+                aria-pressed={on}
+                onClick={() =>
+                  setParams((p) => {
+                    if (r.code) p.set('role', r.code)
+                    else p.delete('role')
+                    p.delete('page')
+                    return p
+                  })
+                }
+                className={cx(
+                  'flex min-h-10 shrink-0 items-center gap-2 rounded-full border px-3.5 text-sm font-medium',
+                  on ? 'border-primary bg-primary text-primary-fg' : 'border-border bg-surface hover:border-primary/50',
+                )}
+              >
+                {r.name}
+                {r.userCount !== undefined && <span className={cx('text-xs tabular', on ? 'text-primary-fg/80' : 'text-muted')}>{compact.format(r.userCount)}</span>}
+              </button>
+            )
+          })}
+        </div>
       </div>
 
       {users.isPending ? (
@@ -87,39 +108,36 @@ export function UsersPage() {
             {total} {total === 1 ? 'user' : 'users'}
             {users.isFetching && ' · updating…'}
           </p>
-          <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-surface">
+          <ul className="divide-y divide-border overflow-hidden rounded-2xl border border-border bg-surface shadow-sm">
             {users.data.items.map((u) => (
               <li key={u.id}>
-                <Link
-                  to={`/admin/users/${u.id}`}
-                  className="flex flex-col gap-1 px-4 py-3 hover:bg-surface-2 sm:flex-row sm:items-center sm:gap-4"
-                >
+                <Link to={`/admin/users/${u.id}`} className="group flex items-center gap-3 px-4 py-3 hover:bg-surface-2 sm:gap-4">
+                  <span className="relative">
+                    <PersonAvatar name={u.name} className="size-10 text-sm" />
+                    <span
+                      aria-hidden="true"
+                      className={cx('absolute -right-0.5 -bottom-0.5 size-3 rounded-full ring-2 ring-surface', u.status === 'disabled' ? 'bg-danger' : 'bg-primary')}
+                    />
+                  </span>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">
+                    <p className="flex items-center gap-2 truncate font-medium">
                       {u.name}
-                      {u.status === 'disabled' && (
-                        <span className="ml-2">
-                          <Badge tone="danger">Disabled</Badge>
-                        </span>
-                      )}
+                      {u.status === 'disabled' && <Badge tone="danger">Disabled</Badge>}
                     </p>
                     <p className="truncate text-sm text-muted">{u.email}</p>
                   </div>
-                  <div className="flex flex-wrap gap-1">
-                    {u.roles.length ? (
-                      u.roles.map((r) => (
-                        <Badge key={r} tone={roleTone(r)}>
-                          {humanize(r)}
-                        </Badge>
-                      ))
-                    ) : (
-                      <Badge>No role</Badge>
-                    )}
+                  <div className="hidden flex-wrap justify-end gap-1 md:flex">
+                    {u.roles.filter((r) => r !== 'fan' || u.roles.length === 1).map((r) => (
+                      <Badge key={r} tone={roleTone(r)}>
+                        {humanize(r)}
+                      </Badge>
+                    ))}
                   </div>
-                  <p className="text-xs text-muted sm:w-40 sm:text-right">
-                    <span className="sr-only">Last login: </span>
-                    {u.lastLoginAt ? formatDateTime(u.lastLoginAt) : 'Never logged in'}
+                  <p className="hidden w-32 text-right text-xs text-muted sm:block">
+                    <span className="sr-only">Last seen: </span>
+                    {u.lastLoginAt ? relativeTime(u.lastLoginAt) : 'Never signed in'}
                   </p>
+                  <Icon name="chevron" className="size-4 shrink-0 text-muted group-hover:text-primary" />
                 </Link>
               </li>
             ))}
