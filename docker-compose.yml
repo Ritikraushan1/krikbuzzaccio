@@ -1,0 +1,47 @@
+# Production-style stack for a single EC2 instance.
+# nginx (frontend container) serves the SPA and load-balances /api and /ws across two backends;
+# the backends share state through Postgres and fan out balls/chat through Redis pub/sub (G1).
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: krikbuzz
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-krikbuzz}
+      POSTGRES_DB: krikbuzz
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U krikbuzz"]
+      interval: 5s
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+
+  backend1: &backend
+    build: ./backend
+    env_file: ./backend/.env
+    environment:
+      DATABASE_URL: postgres://krikbuzz:${POSTGRES_PASSWORD:-krikbuzz}@postgres:5432/krikbuzz
+      REDIS_URL: redis://redis:6379
+      RUN_SIMULATOR: "true"
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_started }
+    restart: unless-stopped
+
+  backend2:
+    <<: *backend
+    environment:
+      DATABASE_URL: postgres://krikbuzz:${POSTGRES_PASSWORD:-krikbuzz}@postgres:5432/krikbuzz
+      REDIS_URL: redis://redis:6379
+      RUN_SIMULATOR: "false"
+
+  frontend:
+    build: ./frontend
+    ports: ["80:80"]
+    depends_on: [backend1, backend2]
+    restart: unless-stopped
+
+volumes:
+  pgdata:
